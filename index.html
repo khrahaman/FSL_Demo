@@ -826,7 +826,7 @@ for iteration in range(max_iterations):
     <p>Split-DP is the differential privacy mechanism proposed in the thesis. Each client clips its update, which limits the influence of any individual client. The edge server then averages the updates and adds noise. The clipping threshold adapts to the median norm of the client's last 20 updates.</p>
   </div>
   <div class="recon-grid">
-    <h3>Without protection</h3><h3>With Split-DP</h3>
+    <h3>Without Privacy Mechanism</h3><h3>With Split-DP</h3>
     <figure><div class="plate"><img src="nodpclient0agg.png" width="1107" height="314" loading="lazy" alt="Client 0, no protection: reconstructed digits are mostly readable."></div><figcaption>Client 0, from the aggregated update</figcaption></figure>
     <figure><div class="plate"><img src="client0aggDP.png" width="1110" height="295" loading="lazy" alt="Client 0 with Split-DP: reconstructions are unreadable noise."></div><figcaption>Client 0, same attack</figcaption></figure>
     <figure><div class="plate"><img src="nodpclient1agg.png" width="1107" height="307" loading="lazy" alt="Client 1, no protection: reconstructed digits are mostly readable."></div><figcaption>Client 1, from the aggregated update</figcaption></figure>
