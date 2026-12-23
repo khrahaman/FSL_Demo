@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<a class="skip" href="#baseline">Skip to content</a>
+<a class="skip" href="#fl">Skip to content</a>
 
 <header class="bar">
   <a class="bar-name" href="#top">Federated Split Learning</a>
@@ -27,7 +27,7 @@
 <section id="top" class="hero" data-title="Overview">
   <div class="hero-text">
     <h1>Federated Split Learning</h1>
-    <p class="lede">Federated Learning asks every device to train the whole model. Weak devices can't keep up. In my master's thesis they train only the first few layers and hand the rest to a nearby edge server, which cut their local training time by up to 64.9% and their CPU load by up to 58%.</p>
+    <p class="lede">Federated Learning trains one shared model across many devices, but weak devices can't keep up. In my master's thesis they train only the first few layers and hand the rest to a nearby edge server. That cut their local training time by up to 64.9% and their CPU load by up to 58%.</p>
     <p class="by">Kazi Habibur Rahaman<br>Master of Applied Computing, Wilfrid Laurier University, 2026<br>Supervised by Dr. Lilatul Ferdouse</p>
     <p class="links">
       <a href="https://github.com/khrahaman/Federated-Split-Learning">FSL code</a>
@@ -41,10 +41,73 @@
   </figure>
 </section>
 
+<section id="fl" data-title="What FL is">
+  <div class="head">
+    <h2>Federated Learning sends the model to the data</h2>
+    <p>Training a model usually means collecting everyone's data in one place. Often that isn't possible, because the data is private, regulated or too large to move. Federated Learning (FL) trains one shared model while the data stays where it is.</p>
+  </div>
+  <div class="pair">
+    <figure class="dia">
+      <div class="plate fl-art">
+        <svg viewBox="0 0 760 400" role="img" aria-label="A global server sends the model to a phone, a laptop and a sensor. Each trains it on its own data and sends back only an updated model.">
+          <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker></defs>
+          <g class="a4"><rect class="srv" x="270" y="18" width="220" height="64" rx="8"/><text class="on-dark" x="380" y="56" text-anchor="middle">Global server</text></g>
+          <g class="a1"><path d="M300 88 105 218"/><path d="M368 88V218"/><path d="M460 88 655 218"/><text x="356" y="158" text-anchor="end">model</text></g>
+          <g class="a3"><path d="M150 218 330 88"/><path d="M392 218V88"/><path d="M610 218 430 88"/><text x="404" y="158">update</text></g>
+          <g class="a2">
+            <rect class="cli" x="30" y="226" width="180" height="58" rx="8"/><text class="on-dark" x="120" y="261" text-anchor="middle">Phone</text>
+            <rect class="cli" x="290" y="226" width="180" height="58" rx="8"/><text class="on-dark" x="380" y="261" text-anchor="middle">Laptop</text>
+            <rect class="cli" x="550" y="226" width="180" height="58" rx="8"/><text class="on-dark" x="640" y="261" text-anchor="middle">Sensor</text>
+            <path class="tie" d="M120 284V316M380 284V316M640 284V316"/>
+            <rect class="data" x="50" y="316" width="140" height="44" rx="8"/><text x="120" y="344" text-anchor="middle">Own data</text>
+            <rect class="data" x="310" y="316" width="140" height="44" rx="8"/><text x="380" y="344" text-anchor="middle">Own data</text>
+            <rect class="data" x="570" y="316" width="140" height="44" rx="8"/><text x="640" y="344" text-anchor="middle">Own data</text>
+          </g>
+          <text class="sub" x="380" y="388" text-anchor="middle">Never leaves the device</text>
+        </svg>
+      </div>
+      <figcaption>One round of FL. The same four steps repeat until the model stops improving.</figcaption>
+    </figure>
+    <div>
+      <ol class="walk">
+        <li data-s="1"><b>Share.</b> The server sends the current model to every client.</li>
+        <li data-s="2"><b>Train.</b> Each client improves it on its own data.</li>
+        <li data-s="3"><b>Upload.</b> Only the updated weights go back, never the data.</li>
+        <li data-s="4"><b>Average.</b> The server merges the updates. In FedAvg, the standard method, clients with more data count for more.</li>
+      </ol>
+      <p><b>It works.</b> In my from-scratch baseline, five clients held 10,000 CIFAR-10 images each. Together they took LeNet from 15.1% to 51.7% accuracy in 20 rounds, though none of them ever saw more than a fifth of the data.</p>
+    </div>
+  </div>
+</section>
+
+<section id="problems" data-title="Research problems">
+  <div class="head">
+    <h2>Real networks break FL in three ways</h2>
+    <p>FL works best when clients have similar hardware, similar data and nobody listening in. My thesis takes on what happens when they don't, with one goal: every client can take part, and all of them finish local training in step.</p>
+  </div>
+  <div class="problems">
+    <div>
+      <h3>Uneven devices</h3>
+      <p>Weak clients hold up every round. If the model is too heavy for them, they can't join at all.</p>
+      <p class="answer"><b>My answer:</b> <a href="#system">Federated Split Learning</a>, where weak clients offload most of the model to an edge server.</p>
+    </div>
+    <div>
+      <h3>Uneven data</h3>
+      <p>Clients with very different data pull the shared model in different directions and can leave it biased.</p>
+      <p class="answer"><b>My answer:</b> <a href="#noniid">FedProx, FedDyn and FedAdam inside FSL</a>, tested on a deliberately skewed network.</p>
+    </div>
+    <div>
+      <h3>Leaky updates</h3>
+      <p>The data stays home, but the updates can give it away. A gradient inversion attack rebuilds training images from them.</p>
+      <p class="answer"><b>My answer:</b> <a href="#splitdp">Split-DP</a>, a lightweight privacy mechanism that makes <a href="#attack">the attack</a> fail.</p>
+    </div>
+  </div>
+</section>
+
 <section id="baseline" data-title="Conventional FL">
   <div class="head">
     <h2>Conventional FL waits for its slowest device</h2>
-    <p>Clients train on their own data and send back weights, never the data. The server averages the weights and starts another round. I wrote this baseline from scratch in TensorFlow, without an FL framework, so that I could later cut the training loop open.</p>
+    <p>This is the first problem, uneven devices. I wrote this baseline from scratch in TensorFlow, without an FL framework, so that I could later cut the training loop open.</p>
   </div>
   <div class="pair">
     <figure class="dia">
@@ -84,7 +147,7 @@ def set_trainable_weights(model, new_weights):
     </div>
   </div>
   <div class="split-note">
-    <p>The catch is step 1. I timed local training on 10,000 samples on a CPU and on a mid-range GPU. A synchronous round can't finish before the CPU client does.</p>
+    <p>The catch is step 1. A round can't finish before its slowest client does, and with AlexNet the CPU client takes almost three times as long as the GPU client.</p>
     <table>
       <caption>Local training time, full model, 10,000 samples</caption>
       <thead><tr><th scope="col">Client hardware</th><th scope="col">LeNet</th><th scope="col">AlexNet</th><th scope="col">ResNet</th></tr></thead>
@@ -99,7 +162,7 @@ def set_trainable_weights(model, new_weights):
 <section id="system" data-title="System model">
   <div class="head">
     <h2>Only the weak clients split the model</h2>
-    <p>Each client gets a computational capacity score, <span class="eq">CC = data points / training time</span>, from one profiling epoch on the actual task. Clients above the threshold train as usual. Clients below it are paired with an edge server. SplitFed, by contrast, splits the model for every client.</p>
+    <p>Each client gets a computational capacity score, <span class="eq">CC = data points / training time</span>, from one profiling epoch. Clients above the threshold train as usual. Clients below it are paired with an edge server. SplitFed, by contrast, splits the model for every client.</p>
   </div>
   <div class="pair">
     <figure class="dia">
@@ -153,7 +216,7 @@ def build_split_model(input_shape=(32, 32, 3), num_classes=10):
 <section id="round" data-title="One global round">
   <div class="head">
     <h2>A round looks like FL from the outside</h2>
-    <p>The global loop is unchanged. The only new decision sits inside local training: run everything here, or run a portion and offload the rest. Both kinds of client go through the same loop, because the builder already placed their layers.</p>
+    <p>The global loop is unchanged. The only new decision sits inside local training: run everything here, or run a portion and offload the rest.</p>
   </div>
   <div class="pair">
     <figure class="dia">
@@ -209,7 +272,7 @@ def build_split_model(input_shape=(32, 32, 3), num_classes=10):
 <section id="split" data-title="The split">
   <div class="head">
     <h2>One gradient tape spans both devices</h2>
-    <p>This is the core of the implementation. The two halves are separate Keras models on separate processors, but a single <code>tf.GradientTape</code> records them both. Backpropagation then crosses the cut without any hand-written gradient passing.</p>
+    <p>This is the core of the implementation. The two halves are separate Keras models on separate processors, but a single <code>tf.GradientTape</code> records both, so backpropagation crosses the cut on its own.</p>
   </div>
   <div class="pair">
     <figure class="dia">
@@ -250,7 +313,7 @@ optimizers[client_id].apply_gradients(
 <section id="aggregate" data-title="Aggregation">
   <div class="head">
     <h2>What travels between the machines</h2>
-    <p>The edge server first merges its own low-CC clients into one model <span class="eq">w<sub>SL</sub></span> with a combined sample count <span class="eq">n<sub>SL</sub></span>, then uploads once for all of them. High-CC clients upload directly. Averaging twice with the same weights gives the same answer as averaging once, so the simulation computes it in a single FedAvg pass per half.</p>
+    <p>The edge server first merges its own low-CC clients into one model <span class="eq">w<sub>SL</sub></span> with a combined sample count <span class="eq">n<sub>SL</sub></span>, then uploads once for all of them. High-CC clients upload directly. The result equals one plain average, so the simulation uses a single FedAvg pass per half.</p>
   </div>
   <figure class="dia wide">
     <div class="plate" style="--w:1180px"><img src="fsl_transmission_line.png" width="984" height="237" alt="Transmission lines: the edge server sends the aggregated model and sample count, high capacity clients send their own model and sample count, the global server computes the weighted average and shares the updated model.">
@@ -290,7 +353,7 @@ sample_counts = [len(data[0]) for data in client_data]</code></pre>
 <section id="networks" data-title="Neural networks">
   <div class="head">
     <h2>Three architectures, four cut points</h2>
-    <p>I scaled LeNet, AlexNet and ResNet to 28×28 and 32×32 inputs and rebuilt each as two models. The edge server's input shape is read from the device model's output, so moving the cut only means moving layers from one block to the other.</p>
+    <p>I scaled each network to small images and rebuilt it as two models. Moving the cut only means moving layers from one block to the other.</p>
   </div>
   <div class="tabs" role="tablist" aria-label="Network">
     <button role="tab" id="t-lenet" aria-controls="net-panel" data-net="lenet">LeNet-5</button>
@@ -465,7 +528,7 @@ def build_split_model(input_shape=(28, 28, 1), num_classes=10):
 <section id="environment" data-title="Training environment">
   <div class="head">
     <h2>Three processors stand in for three kinds of machine</h2>
-    <p>I had cloud notebooks, not a fleet of phones. So I used the gap between the processors I could get as the gap between devices: the slowest plays the weak client and the fastest plays the edge server.</p>
+    <p>I had cloud notebooks, not a fleet of phones. So the slowest processor plays the weak client and the fastest plays the edge server.</p>
   </div>
   <div class="pair">
     <div>
@@ -485,7 +548,7 @@ def build_split_model(input_shape=(28, 28, 1), num_classes=10):
         <dt>Data</dt><dd>CIFAR-10 for LeNet, Fashion-MNIST for AlexNet, MNIST for ResNet, split evenly across clients.</dd>
         <dt>Measured</dt><dd>Wall-clock time per client per epoch, and CPU use, where 100% is one full core.</dd>
       </dl>
-      <p>Clients run one after another in a single process, and tensors cross the cut in memory. So the timings cover computation and moving tensors between CPU and GPU, not a real network link.</p>
+      <p>Clients run one after another in a single process, so the timings don't include a real network link.</p>
     </div>
     <div class="code" data-src="https://github.com/khrahaman/Federated-Split-Learning/blob/main/data_augmentation" data-name="FSL repo, setup and data_augmentation">
 <pre><code>lr_schedule = tf.keras.optimizers.schedules.ExponentialDecay(
@@ -520,7 +583,7 @@ client_data = [(x_train[i * data_per_client:(i + 1) * data_per_client],
 <section id="results" data-title="Results">
   <div class="head">
     <h2>Deeper networks save the most</h2>
-    <p>Measured on the low-end client with 10,000 samples. AlexNet and both ResNets finish local training in well under half the time. LeNet gains least, which fits its shape: about 54% of its arithmetic happens before the cut.</p>
+    <p>On the weak client, AlexNet and both ResNets finish local training in well under half the time. LeNet gains least, because about 54% of its arithmetic happens before the cut.</p>
   </div>
   <div class="key"><span class="k-fl">Normal FL</span><span class="k-fsl">FSL</span></div>
   <div class="charts">
@@ -552,7 +615,7 @@ client_data = [(x_train[i * data_per_client:(i + 1) * data_per_client],
 <section id="noniid" data-title="Uneven data">
   <div class="head">
     <h2>Devices differ in data as well as speed</h2>
-    <p>FedAvg assumes clients hold similar data. I built a 20-client network where that is false: four generalists have a little of every class, and sixteen specialists have only two classes each. I then moved four aggregation methods onto the split model.</p>
+    <p>This is the second problem. I built a 20-client network with very uneven data: four generalists have a little of every class, and sixteen specialists have only two classes each. I then moved four aggregation methods onto the split model.</p>
   </div>
   <div class="pair">
     <div>
@@ -596,10 +659,70 @@ with tf.GradientTape() as tape:
   </div>
 </section>
 
+<section id="noniid-results" data-title="Uneven data: results">
+  <div class="head">
+    <h2>FedDyn copes best with extreme skew</h2>
+    <p>All four methods ran inside FSL on that network, using the compact AlexNet for 50 rounds. FedDyn finished highest whether 20%, 30%, 40% or 50% of the clients offloaded.</p>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Share of clients offloading">
+    <button role="tab" id="t-s20" aria-controls="share-panel" data-share="20">20% offload</button>
+    <button role="tab" id="t-s30" aria-controls="share-panel" data-share="30">30% offload</button>
+    <button role="tab" id="t-s40" aria-controls="share-panel" data-share="40">40% offload</button>
+    <button role="tab" id="t-s50" aria-controls="share-panel" data-share="50">50% offload</button>
+  </div>
+  <div class="pair">
+    <div id="share-panel" role="tabpanel">
+      <figure class="dia" data-share="20">
+        <div class="plate"><img src="optimization_algorithms/opt_algo_20.png" width="3954" height="3748" loading="lazy" alt="Accuracy over 50 rounds with 20% of clients offloading. FedProx, FedDyn and FedOpt are each plotted against FedAvg, raw on the left and smoothed on the right. FedDyn ends near 0.80, FedOpt near 0.77, FedProx near 0.71 and FedAvg near 0.63."></div>
+        <figcaption>20% offloading. FedAvg is at its least stable here: its smoothed curve drops to about 0.33 around round 28.</figcaption>
+      </figure>
+      <figure class="dia" data-share="30">
+        <div class="plate"><img src="optimization_algorithms/opt_algo_30.png" width="3954" height="3761" loading="lazy" alt="Accuracy over 50 rounds with 30% of clients offloading, same layout. FedDyn ends near 0.81, FedProx near 0.78, and FedOpt and FedAvg both near 0.68."></div>
+        <figcaption>30% offloading. FedDyn pulls ahead within ten rounds. FedAdam trails FedAvg for the first 20 rounds and ends level with it.</figcaption>
+      </figure>
+      <figure class="dia" data-share="40">
+        <div class="plate"><img src="optimization_algorithms/opt_algo_40.png" width="3954" height="3761" loading="lazy" alt="Accuracy over 50 rounds with 40% of clients offloading, same layout. FedDyn ends near 0.78, FedProx and FedOpt near 0.75 and FedAvg near 0.72."></div>
+        <figcaption>40% offloading. The gaps are smallest here, but FedProx and FedDyn still climb faster than FedAvg.</figcaption>
+      </figure>
+      <figure class="dia" data-share="50">
+        <div class="plate"><img src="optimization_algorithms/opt_algo_50.png" width="3954" height="3761" loading="lazy" alt="Accuracy over 50 rounds with 50% of clients offloading, same layout. FedDyn ends near 0.83, FedProx near 0.82, FedOpt near 0.74 and FedAvg near 0.73."></div>
+        <figcaption>50% offloading. FedDyn and FedProx both finish above 0.8. FedAdam leads FedAvg for most of the run, then falls back to it.</figcaption>
+      </figure>
+    </div>
+    <div>
+      <table id="share-table">
+        <caption>Smoothed accuracy at round 50, read from the plots</caption>
+        <thead><tr><th scope="col">Clients offloading</th><th scope="col" data-share="20">20%</th><th scope="col" data-share="30">30%</th><th scope="col" data-share="40">40%</th><th scope="col" data-share="50">50%</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">FedAvg</th><td data-share="20">0.63</td><td data-share="30">0.68</td><td data-share="40">0.72</td><td data-share="50">0.73</td></tr>
+          <tr><th scope="row">FedProx</th><td data-share="20">0.71</td><td data-share="30">0.78</td><td data-share="40">0.75</td><td data-share="50">0.82</td></tr>
+          <tr><th scope="row">FedDyn</th><td data-share="20">0.80</td><td data-share="30">0.81</td><td data-share="40">0.78</td><td data-share="50">0.83</td></tr>
+          <tr><th scope="row">FedAdam</th><td data-share="20">0.77</td><td data-share="30">0.68</td><td data-share="40">0.75</td><td data-share="50">0.74</td></tr>
+        </tbody>
+      </table>
+      <p class="fine">Values are approximate. Accuracy swings from round to round, so the trend says more than any single point. The plots label FedAdam as FedOpt, the family it belongs to.</p>
+      <h3>Offloading saves as much with every method</h3>
+      <p>Each method uses about 60% less of the client's hardware under FSL than under normal FL, so the choice of method can rest on accuracy.</p>
+      <div class="key"><span class="k-fl">Normal FL</span><span class="k-fsl">FSL</span></div>
+      <figure><figcaption class="bars-title">Hardware usage on the client</figcaption><div class="bars" data-chart="algos"></div></figure>
+    </div>
+  </div>
+  <div class="split-note">
+    <figure class="dia">
+      <div class="plate"><img src="optimization_algorithms/opt_algo_lh.png" width="3489" height="1605" loading="lazy" alt="Accuracy over 50 rounds for FedProx and FedAvg with low data heterogeneity, raw and smoothed. FedAvg climbs faster in the first 20 rounds, then both level off near 0.7."></div>
+      <figcaption>Low data heterogeneity, 20% of clients offloading. Raw accuracy on the left, smoothed on the right.</figcaption>
+    </figure>
+    <div>
+      <h3>With similar data, FedAvg is enough</h3>
+      <p>When clients' data differs only a little, FedProx has no drift to correct. It learns more slowly for the first 20 rounds, and both methods level off at about 0.7.</p>
+    </div>
+  </div>
+</section>
+
 <section id="attack" data-title="Gradient inversion">
   <div class="head">
     <h2>Keeping data on the device is not enough</h2>
-    <p>An eavesdropper who sees a gradient can search for the images that would have produced it. I adapted the InverseFed attack to TensorFlow and ran it against LeNet. This is a strong attacker: it knows the model weights and the labels, and it captures the first training step.</p>
+    <p>This is the third problem. An eavesdropper who sees a gradient can search for the images that produced it. I adapted the InverseFed attack to TensorFlow and ran it against LeNet. The attacker is strong: it knows the weights and labels, and it captures the first training step.</p>
   </div>
   <div class="pair">
     <figure class="dia">
@@ -667,7 +790,7 @@ for iteration in range(max_iterations):
 <section id="splitdp" data-title="Split-DP">
   <div class="head">
     <h2>Clipping and noise make the attack fail</h2>
-    <p>Split-DP is the differential privacy mechanism I designed for FSL. The idea is to limit how much any one update can say, then blur it, before it leaves the client. The clipping threshold adapts: it follows the median size of that client's last 20 updates.</p>
+    <p>Split-DP is the differential privacy mechanism I designed, and it shares the work. Clients clip their updates, which limits how much any one can say. The edge server averages them and adds noise. The clipping threshold adapts to the median size of a client's last 20 updates.</p>
   </div>
   <div class="recon-grid">
     <h3>Without protection</h3><h3>With Split-DP</h3>
@@ -684,6 +807,7 @@ for iteration in range(max_iterations):
         <li data-s="3" data-lines="16"><b>Clip.</b> Scale the update down if it is larger than the threshold.</li>
         <li data-s="4" data-lines="17-19"><b>Add noise.</b> Gaussian noise, scaled to the threshold, goes on every weight.</li>
       </ol>
+      <p class="fine">The notebook runs in one process and adds the noise per client. In the thesis design, the edge server adds it after averaging.</p>
       <figure class="dia">
         <div class="plate" style="--w:640px"><img src="results/alexnet_convergence_naive_vs_DP.png" width="1756" height="1212" loading="lazy" alt="AlexNet accuracy over 50 epochs for base FL and FL with Split-DP. The two curves overlap and both end at about 0.90."></div>
         <figcaption>The cost in accuracy is small: AlexNet with and without Split-DP follows the same curve to about 0.90.</figcaption>

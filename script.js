@@ -39,6 +39,8 @@ function setStep(section, n) {
   const code = $('.code', section);
   items.forEach(li => $('button', li).setAttribute('aria-pressed', li === item));
   $$('.hot', section).forEach(h => h.classList.toggle('on', !!item && h.dataset.s === n));
+  section.dataset.step = item ? n : '';     // the FL drawing highlights its parts from this
+  if (!code) return;
   const lines = $$('.l', code);
   lines.forEach(l => l.classList.remove('on'));
   code.classList.toggle('stepping', !!item);
@@ -176,30 +178,41 @@ function showNet(id) {
   $('#net-table').innerHTML = '<thead><tr><th scope="col">Layer</th><th scope="col">What it does</th><th scope="col">Output</th><th scope="col">Parameters</th><th scope="col">MACs</th></tr></thead><tbody>' +
     layers.map(l => `<tr class="${l[2]}"><th scope="row">${l[0]}</th><td>${l[1]}</td><td>${l[3] ? `${l[3]}×${l[3]}×${l[4]}` : l[4]}</td><td>${num(l[5])}</td><td>${l[6] / macs >= .001 ? (l[6] / macs * 100).toFixed(1) + '%' : l[6] ? '<0.1%' : '0'}</td></tr>`).join('') + '</tbody>';
   $$('#net-panel .code').forEach(c => { c.hidden = c.dataset.net !== id; });
-  $$('.tabs button').forEach(b => {
-    const on = b.dataset.net === id;
-    b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
-    if (on) $('#net-panel').setAttribute('aria-labelledby', b.id);
-  });
 }
-const tabs = $$('.tabs button');
-tabs.forEach((b, i) => {
-  b.onclick = () => showNet(b.dataset.net);
-  b.onkeydown = e => {
-    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!d) return;
-    e.preventDefault(); e.stopPropagation();
-    const t = tabs[(i + d + tabs.length) % tabs.length];
-    t.focus(); showNet(t.dataset.net);
+/* Tabs: `key` is the data attribute that names each tab's content, `show` displays it */
+function makeTabs(section, key, show, first) {
+  const tabs = $$('.tabs button', section);
+  const pick = t => {
+    tabs.forEach(b => { b.setAttribute('aria-selected', b === t); b.tabIndex = b === t ? 0 : -1; });
+    $('[role=tabpanel]', section).setAttribute('aria-labelledby', t.id);
+    show(t.dataset[key]);
   };
-});
+  tabs.forEach((b, i) => {
+    b.onclick = () => pick(b);
+    b.onkeydown = e => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault(); e.stopPropagation();
+      const t = tabs[(i + d + tabs.length) % tabs.length];
+      t.focus(); pick(t);
+    };
+  });
+  pick(tabs.find(b => b.dataset[key] === first));
+}
 $('#hero-net').innerHTML = drawNet('alexnet', true);
-showNet('alexnet');
+makeTabs($('#networks'), 'net', showNet, 'alexnet');
+
+/* ---------- Uneven data: one figure and one table column per share of offloading clients ---------- */
+makeTabs($('#noniid-results'), 'share', share => {
+  $$('#share-panel figure').forEach(f => { f.hidden = f.dataset.share !== share; });
+  $$('#share-table [data-share]').forEach(c => c.classList.toggle('on', c.dataset.share === share));
+}, '20');
 
 /* ---------- Results: [network, normal FL, FSL, % saved] ---------- */
 const CHARTS = {
   time: { max: 159.41, unit: '', rows: [['LeNet', 14.92, 11.63, 22.1], ['AlexNet', 57.34, 21.09, 63.2], ['ResNet-i', 159.41, 56.76, 64.4], ['ResNet-ii', 159.41, 55.88, 64.9]] },
-  cpu: { max: 280, unit: '%', rows: [['LeNet', 171, 119, 30.4], ['AlexNet', 280, 138, 50.7], ['ResNet-i', 250, 105, 58.0], ['ResNet-ii', 250, 120, 52.0]] }
+  cpu: { max: 280, unit: '%', rows: [['LeNet', 171, 119, 30.4], ['AlexNet', 280, 138, 50.7], ['ResNet-i', 250, 105, 58.0], ['ResNet-ii', 250, 120, 52.0]] },
+  algos: { max: 275, unit: '%', rows: [['FedAvg', 273, 104, 61.9], ['FedProx', 275, 106, 61.5], ['FedDyn', 268, 108, 59.7], ['FedAdam', 274, 105, 61.7]] }
 };
 for (const el of $$('.bars')) {
   const { max, unit, rows } = CHARTS[el.dataset.chart];

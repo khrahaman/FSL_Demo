@@ -1,0 +1,11 @@
+opt_algo_lh.png = effect of low date heterogeneity among clients in fedavg and fedprox algorithms when used with Federated Split Learning framework (with 20% client using FSL)
+
+opt_algo_hu.png = hardware utilization of fsl framework when used with other optimization algorithms
+
+opt_algo_20.png = comparison between fedavg and other optimization algorithms on a extreme data heterogeneous network. All the algorithms are implemented through FSL framework. This file shows the obersation when 20% of the clients use the the FSL's workload offloading mechanism. 
+
+opt_algo_30.png = comparison between fedavg and other optimization algorithms on a extreme data heterogeneous network. All the algorithms are implemented through FSL framework. This file shows the obersation when 30% of the clients use the the FSL's workload offloading mechanism.
+
+opt_algo_40.png = comparison between fedavg and other optimization algorithms on a extreme data heterogeneous network. All the algorithms are implemented through FSL framework. This file shows the obersation when 40% of the clients use the the FSL's workload offloading mechanism.
+
+opt_algo_50.png = comparison between fedavg and other optimization algorithms on a extreme data heterogeneous network. All the algorithms are implemented through FSL framework. This file shows the obersation when 50% of the clients use the the FSL's workload offloading mechanism.
