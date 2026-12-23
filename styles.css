@@ -115,16 +115,7 @@ figcaption { color: var(--muted); margin-top: .7rem; font-size: 1rem; }
 /* ---------- FL background ---------- */
 .fl-art { padding: .75rem; }
 .fl-art svg { display: block; width: 100%; height: auto; }
-.fl-art text { font: 500 17px var(--font); fill: var(--ink); }
-.fl-art .on-dark { fill: #fff; font-weight: 700; }
-.fl-art .sub { font-size: 15px; fill: var(--muted); }
-.fl-art .srv { fill: var(--ink); } .fl-art .cli { fill: var(--device); }
-.fl-art .data { fill: var(--device-soft); stroke: var(--device); stroke-width: 1.5; }
-.fl-art path { fill: none; stroke: var(--ink); stroke-width: 2.5; }
-.fl-art .a1 path, .fl-art .a3 path { marker-end: url(#tip); }
-.fl-art .a3 path { stroke-dasharray: 7 5; }
-.fl-art marker path { fill: var(--ink); stroke: none; }
-.fl-art g { transition: opacity .15s; }
+.fl-art svg > g { transition: opacity .15s; }
 #fl:is([data-step="1"], [data-step="2"], [data-step="3"], [data-step="4"]) .fl-art svg > g { opacity: .22; }
 #fl[data-step="1"] .fl-art .a1, #fl[data-step="2"] .fl-art .a2, #fl[data-step="3"] .fl-art .a3, #fl[data-step="4"] .fl-art .a4 { opacity: 1; }
 #fl .walk { margin-top: 0; }
@@ -211,6 +202,11 @@ tbody th { font-weight: 500; }
 .sw { display: inline-block; width: .9rem; height: .9rem; border-radius: 3px; vertical-align: -1px; margin-left: .75rem; }
 .algos { padding-left: 1.1rem; display: grid; gap: .3rem; }
 
+/* The four plots share one grid cell: they load together and the height never jumps */
+#share-panel { display: grid; }
+#share-panel figure { grid-area: 1 / 1; min-width: 0; }
+@media (min-width: 62.01rem) { #share-panel { position: sticky; top: calc(var(--bar) + 1rem); } }
+#share-panel figure[hidden] { display: block; visibility: hidden; }
 #share-table .on { background: var(--device-soft); font-weight: 700; color: var(--ink); }
 #noniid-results h3 { margin-top: 2.25rem; }
 #noniid-results .split-note { align-items: center; }

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 <a class="skip" href="#fl">Skip to content</a>
@@ -49,21 +49,23 @@
   <div class="pair">
     <figure class="dia">
       <div class="plate fl-art">
-        <svg viewBox="0 0 760 400" role="img" aria-label="A global server sends the model to a phone, a laptop and a sensor. Each trains it on its own data and sends back only an updated model.">
-          <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker></defs>
-          <g class="a4"><rect class="srv" x="270" y="18" width="220" height="64" rx="8"/><text class="on-dark" x="380" y="56" text-anchor="middle">Global server</text></g>
-          <g class="a1"><path d="M300 88 105 218"/><path d="M368 88V218"/><path d="M460 88 655 218"/><text x="356" y="158" text-anchor="end">model</text></g>
-          <g class="a3"><path d="M150 218 330 88"/><path d="M392 218V88"/><path d="M610 218 430 88"/><text x="404" y="158">update</text></g>
+        <svg viewBox="0 0 760 400" role="img" font-family="Schibsted Grotesk, system-ui, Segoe UI, sans-serif" font-size="17" font-weight="500" fill="#18203A" aria-label="A global server sends the model to a phone, a laptop and a sensor. Each trains it on its own data and sends back only an updated model.">
+          <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#18203A" stroke="none"/></marker></defs>
+          <g class="a4"><rect x="270" y="18" width="220" height="64" rx="8"/><text x="380" y="56" text-anchor="middle" fill="#fff" font-weight="700">Global server</text></g>
+          <g class="a1"><g fill="none" stroke="#18203A" stroke-width="2.5"><path d="M300 88 105 218" marker-end="url(#tip)"/><path d="M368 88V218" marker-end="url(#tip)"/><path d="M460 88 655 218" marker-end="url(#tip)"/></g><text x="356" y="158" text-anchor="end">model</text></g>
+          <g class="a3"><g fill="none" stroke="#18203A" stroke-width="2.5" stroke-dasharray="7 5"><path d="M150 218 330 88" marker-end="url(#tip)"/><path d="M392 218V88" marker-end="url(#tip)"/><path d="M610 218 430 88" marker-end="url(#tip)"/></g><text x="404" y="158">update</text></g>
           <g class="a2">
-            <rect class="cli" x="30" y="226" width="180" height="58" rx="8"/><text class="on-dark" x="120" y="261" text-anchor="middle">Phone</text>
-            <rect class="cli" x="290" y="226" width="180" height="58" rx="8"/><text class="on-dark" x="380" y="261" text-anchor="middle">Laptop</text>
-            <rect class="cli" x="550" y="226" width="180" height="58" rx="8"/><text class="on-dark" x="640" y="261" text-anchor="middle">Sensor</text>
-            <path class="tie" d="M120 284V316M380 284V316M640 284V316"/>
-            <rect class="data" x="50" y="316" width="140" height="44" rx="8"/><text x="120" y="344" text-anchor="middle">Own data</text>
-            <rect class="data" x="310" y="316" width="140" height="44" rx="8"/><text x="380" y="344" text-anchor="middle">Own data</text>
-            <rect class="data" x="570" y="316" width="140" height="44" rx="8"/><text x="640" y="344" text-anchor="middle">Own data</text>
+            <rect x="30" y="226" width="180" height="58" rx="8" fill="#0E7C6B"/><text x="120" y="261" text-anchor="middle" fill="#fff" font-weight="700">Phone</text>
+            <path d="M120 284V316" stroke="#18203A" stroke-width="2.5"/>
+            <rect x="50" y="316" width="140" height="44" rx="8" fill="#D5ECE7" stroke="#0E7C6B" stroke-width="1.5"/><text x="120" y="344" text-anchor="middle">Own data</text>
+            <rect x="290" y="226" width="180" height="58" rx="8" fill="#0E7C6B"/><text x="380" y="261" text-anchor="middle" fill="#fff" font-weight="700">Laptop</text>
+            <path d="M380 284V316" stroke="#18203A" stroke-width="2.5"/>
+            <rect x="310" y="316" width="140" height="44" rx="8" fill="#D5ECE7" stroke="#0E7C6B" stroke-width="1.5"/><text x="380" y="344" text-anchor="middle">Own data</text>
+            <rect x="550" y="226" width="180" height="58" rx="8" fill="#0E7C6B"/><text x="640" y="261" text-anchor="middle" fill="#fff" font-weight="700">Sensor</text>
+            <path d="M640 284V316" stroke="#18203A" stroke-width="2.5"/>
+            <rect x="570" y="316" width="140" height="44" rx="8" fill="#D5ECE7" stroke="#0E7C6B" stroke-width="1.5"/><text x="640" y="344" text-anchor="middle">Own data</text>
           </g>
-          <text class="sub" x="380" y="388" text-anchor="middle">Never leaves the device</text>
+          <text x="380" y="388" text-anchor="middle" font-size="15" fill="#59627E">Never leaves the device</text>
         </svg>
       </div>
       <figcaption>One round of FL. The same four steps repeat until the model stops improving.</figcaption>
@@ -672,19 +674,19 @@ with tf.GradientTape() as tape:
   <div class="pair">
     <div id="share-panel" role="tabpanel">
       <figure class="dia" data-share="20">
-        <div class="plate"><img src="optimization_algorithms/opt_algo_20.png" width="3954" height="3748" loading="lazy" alt="Accuracy over 50 rounds with 20% of clients offloading. FedProx, FedDyn and FedOpt are each plotted against FedAvg, raw on the left and smoothed on the right. FedDyn ends near 0.80, FedOpt near 0.77, FedProx near 0.71 and FedAvg near 0.63."></div>
+        <div class="plate"><img decoding="sync" src="optimization_algorithms/opt_algo_20.png" width="3954" height="3748" loading="lazy" alt="Accuracy over 50 rounds with 20% of clients offloading. FedProx, FedDyn and FedOpt are each plotted against FedAvg, raw on the left and smoothed on the right. FedDyn ends near 0.80, FedOpt near 0.77, FedProx near 0.71 and FedAvg near 0.63."></div>
         <figcaption>20% offloading. FedAvg is at its least stable here: its smoothed curve drops to about 0.33 around round 28.</figcaption>
       </figure>
-      <figure class="dia" data-share="30">
-        <div class="plate"><img src="optimization_algorithms/opt_algo_30.png" width="3954" height="3761" loading="lazy" alt="Accuracy over 50 rounds with 30% of clients offloading, same layout. FedDyn ends near 0.81, FedProx near 0.78, and FedOpt and FedAvg both near 0.68."></div>
+      <figure class="dia" data-share="30" hidden>
+        <div class="plate"><img decoding="sync" src="optimization_algorithms/opt_algo_30.png" width="3954" height="3761" loading="lazy" alt="Accuracy over 50 rounds with 30% of clients offloading, same layout. FedDyn ends near 0.81, FedProx near 0.78, and FedOpt and FedAvg both near 0.68."></div>
         <figcaption>30% offloading. FedDyn pulls ahead within ten rounds. FedAdam trails FedAvg for the first 20 rounds and ends level with it.</figcaption>
       </figure>
-      <figure class="dia" data-share="40">
-        <div class="plate"><img src="optimization_algorithms/opt_algo_40.png" width="3954" height="3761" loading="lazy" alt="Accuracy over 50 rounds with 40% of clients offloading, same layout. FedDyn ends near 0.78, FedProx and FedOpt near 0.75 and FedAvg near 0.72."></div>
+      <figure class="dia" data-share="40" hidden>
+        <div class="plate"><img decoding="sync" src="optimization_algorithms/opt_algo_40.png" width="3954" height="3761" loading="lazy" alt="Accuracy over 50 rounds with 40% of clients offloading, same layout. FedDyn ends near 0.78, FedProx and FedOpt near 0.75 and FedAvg near 0.72."></div>
         <figcaption>40% offloading. The gaps are smallest here, but FedProx and FedDyn still climb faster than FedAvg.</figcaption>
       </figure>
-      <figure class="dia" data-share="50">
-        <div class="plate"><img src="optimization_algorithms/opt_algo_50.png" width="3954" height="3761" loading="lazy" alt="Accuracy over 50 rounds with 50% of clients offloading, same layout. FedDyn ends near 0.83, FedProx near 0.82, FedOpt near 0.74 and FedAvg near 0.73."></div>
+      <figure class="dia" data-share="50" hidden>
+        <div class="plate"><img decoding="sync" src="optimization_algorithms/opt_algo_50.png" width="3954" height="3761" loading="lazy" alt="Accuracy over 50 rounds with 50% of clients offloading, same layout. FedDyn ends near 0.83, FedProx near 0.82, FedOpt near 0.74 and FedAvg near 0.73."></div>
         <figcaption>50% offloading. FedDyn and FedProx both finish above 0.8. FedAdam leads FedAvg for most of the run, then falls back to it.</figcaption>
       </figure>
     </div>
@@ -865,6 +867,6 @@ epoch_updates.append(delta)</code></pre>
 </main>
 
 <dialog id="zoom"><form method="dialog"><button aria-label="Close">Close</button></form><img alt=""></dialog>
-<script src="script.js"></script>
+<script src="script.js?v=2"></script>
 </body>
 </html>
