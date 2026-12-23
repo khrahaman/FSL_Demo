@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Federated Split Learning | Kazi Habibur Rahaman</title>
+  <meta name="description" content="A technical walkthrough of my master's thesis: Federated Split Learning, how it is implemented, what it saves, and how it holds up against gradient inversion attacks.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#baseline">Skip to content</a>
+
+<header class="bar">
+  <a class="bar-name" href="#top">Federated Split Learning</a>
+  <p class="bar-now" id="now" aria-live="polite"></p>
+  <nav class="bar-nav" aria-label="Sections">
+    <button type="button" id="prev" aria-label="Previous section">←</button>
+    <button type="button" id="next" aria-label="Next section">→</button>
+    <details id="toc"><summary>Contents</summary><ol id="toc-list"></ol></details>
+  </nav>
+</header>
+
+<main>
+<section id="top" class="hero" data-title="Overview">
+  <div class="hero-text">
+    <h1>Federated Split Learning</h1>
+    <p class="lede">Federated Learning asks every device to train the whole model. Weak devices can't keep up. In my master's thesis they train only the first few layers and hand the rest to a nearby edge server, which cut their local training time by up to 64.9% and their CPU load by up to 58%.</p>
+    <p class="by">Kazi Habibur Rahaman<br>Master of Applied Computing, Wilfrid Laurier University, 2026<br>Supervised by Dr. Lilatul Ferdouse</p>
+    <p class="links">
+      <a href="https://github.com/khrahaman/Federated-Split-Learning">FSL code</a>
+      <a href="https://ieeexplore.ieee.org/document/11498179">IEEE paper</a>
+      <a href="https://scholars.wlu.ca/etd/2897">Thesis record</a>
+    </p>
+  </div>
+  <figure class="hero-fig">
+    <div id="hero-net" class="net"></div>
+    <figcaption>My compact AlexNet, split after Pool2. <b class="c">The device</b> runs three layers. <b class="g">The edge server</b> runs the rest. Activations go forward across the cut and gradients come back.</figcaption>
+  </figure>
+</section>
+
+<section id="baseline" data-title="Conventional FL">
+  <div class="head">
+    <h2>Conventional FL waits for its slowest device</h2>
+    <p>Clients train on their own data and send back weights, never the data. The server averages the weights and starts another round. I wrote this baseline from scratch in TensorFlow, without an FL framework, so that I could later cut the training loop open.</p>
+  </div>
+  <div class="pair">
+    <figure class="dia">
+      <div class="plate invert" style="--w:568px"><img src="fl_workflow.png" width="568" height="572" alt="Conventional FL loop: the server initializes and shares the model, clients train locally, the server collects the updates, aggregates them and starts again.">
+        <i class="hot" data-s="1" style="left:8.27%;top:43.71%;width:47.71%;height:10.66%"></i><i class="hot" data-s="2" style="left:34.68%;top:64.69%;width:21.30%;height:31.64%"></i><i class="hot" data-s="3" style="left:34.68%;top:22.73%;width:21.30%;height:10.66%"></i>
+      </div>
+      <ol class="walk">
+        <li data-s="1" data-lines="1-4,6-8"><b>Local training.</b> Each client runs the full network on its own shard.</li>
+        <li data-s="2" data-lines="11-19"><b>FedAvg.</b> Weights are averaged layer by layer, weighted by sample count.</li>
+        <li data-s="3" data-lines="21-23"><b>Share.</b> The average is written back into every client's model.</li>
+      </ol>
+    </figure>
+    <div class="code" data-src="https://github.com/khrahaman/Federated_Learning/blob/main/clients.py" data-name="Federated_Learning / clients.py, server.py">
+<pre><code>for step, (x_batch, y_batch) in enumerate(train_ds):
+    with tf.GradientTape() as tape:
+        logits = model(x_batch, training=True)
+        loss = loss_fn(y_batch, logits)
+# ...
+    grads = tape.gradient(loss, model.trainable_variables)
+    optimizers[client_id].apply_gradients(
+        zip(grads, model.trainable_variables))
+
+# ... server.py
+def average_trainable_weights_weighted(model_list, sample_counts):
+    new_weights = []
+    total_samples = sum(sample_counts)
+    for weights in zip(*[model.trainable_weights
+                         for model in model_list]):
+        weighted_sum = sum(w.numpy() * (count / total_samples)
+                           for w, count in zip(weights, sample_counts))
+        new_weights.append(weighted_sum)
+    return new_weights
+
+def set_trainable_weights(model, new_weights):
+    for var, new in zip(model.trainable_weights, new_weights):
+        var.assign(new)</code></pre>
+    </div>
+  </div>
+  <div class="split-note">
+    <p>The catch is step 1. I timed local training on 10,000 samples on a CPU and on a mid-range GPU. A synchronous round can't finish before the CPU client does.</p>
+    <table>
+      <caption>Local training time, full model, 10,000 samples</caption>
+      <thead><tr><th scope="col">Client hardware</th><th scope="col">LeNet</th><th scope="col">AlexNet</th><th scope="col">ResNet</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Intel Xeon CPU</th><td>14.92 s</td><td>57.34 s</td><td>159.41 s</td></tr>
+        <tr><th scope="row">NVIDIA Tesla T4</th><td>10.00 s</td><td>20.69 s</td><td>96.36 s</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="system" data-title="System model">
+  <div class="head">
+    <h2>Only the weak clients split the model</h2>
+    <p>Each client gets a computational capacity score, <span class="eq">CC = data points / training time</span>, from one profiling epoch on the actual task. Clients above the threshold train as usual. Clients below it are paired with an edge server. SplitFed, by contrast, splits the model for every client.</p>
+  </div>
+  <div class="pair">
+    <figure class="dia">
+      <div class="plate" style="--w:825px"><img src="system_model.png" width="825" height="453" alt="System model: high capacity devices connect to the global server through a broadcast station. Low capacity devices connect to an edge server, train with split learning, and the edge server uploads the update.">
+        <i class="hot" data-s="1" style="left:1.45%;top:68.87%;width:15.76%;height:28.70%"></i><i class="hot" data-s="1" style="left:34.91%;top:67.99%;width:15.27%;height:29.14%"></i>
+        <i class="hot" data-s="2" style="left:71.03%;top:46.80%;width:14.79%;height:52.10%"></i>
+        <i class="hot" data-s="3" style="left:1.45%;top:68.87%;width:15.76%;height:28.70%"></i>
+        <i class="hot" data-s="4" style="left:30.91%;top:46.80%;width:14.79%;height:19.43%"></i>
+      </div>
+      <ol class="walk">
+        <li data-s="1" data-lines="1,3-7,9-11"><b>Assign roles.</b> <code>high_end_client</code> lists the strong clients. Editing it gives normal FL, FSL-30%, FSL-50% or any other mix.</li>
+        <li data-s="2" data-lines="15-18"><b>Low-CC client.</b> Early layers are pinned to the CPU.</li>
+        <li data-s="3" data-lines="20-23"><b>High-CC client.</b> The same layers go to the GPU, so the whole model runs on the strong device.</li>
+        <li data-s="4" data-lines="26-27"><b>Edge server.</b> The remaining layers always run on the GPU. The code calls it the gateway.</li>
+      </ol>
+    </figure>
+    <div class="code" data-src="https://github.com/khrahaman/Federated-Split-Learning/blob/main/Federated_Split_Learning_(FSL)_Simulation.ipynb" data-name="FSL simulation notebook">
+<pre><code>high_end_client = []
+# ...
+for _ in range(num_clients):
+    if _ in high_end_client:
+        high_client = 1
+    else:
+        high_client = 0
+
+    cpu, gpu = build_split_model()
+    cpu_models.append(cpu)
+    gpu_models.append(gpu)
+
+# ... LeNet version of the builder
+def build_split_model(input_shape=(32, 32, 3), num_classes=10):
+    if high_client == 0:
+        with tf.device('/cpu:0'):
+            print("Using SL-approach")
+            inputs_client = Input(shape=input_shape)
+            # ...
+    else:
+        with tf.device('/gpu:0'):
+            print("training full model locally")
+            inputs_client = Input(shape=input_shape)
+            # ...
+
+    with tf.device('/gpu:0'):
+        inputs_gateway = Input(shape = client_model.output.shape[1:])
+        # ...
+    return client_model, gateway_model</code></pre>
+    </div>
+  </div>
+</section>
+
+<section id="round" data-title="One global round">
+  <div class="head">
+    <h2>A round looks like FL from the outside</h2>
+    <p>The global loop is unchanged. The only new decision sits inside local training: run everything here, or run a portion and offload the rest. Both kinds of client go through the same loop, because the builder already placed their layers.</p>
+  </div>
+  <div class="pair">
+    <figure class="dia">
+      <div class="plate" style="--w:916px"><img src="core_fsl_workflow.png" width="916" height="572" alt="FSL workflow: share the model, train locally, then collect and aggregate. Inside local training, a high capacity client trains the entire model; otherwise it trains a portion and offloads the rest to the edge server.">
+        <i class="hot" data-s="1" style="left:8.95%;top:43.01%;width:14.30%;height:12.41%"></i>
+        <i class="hot" data-s="2" style="left:46.07%;top:9.79%;width:41.05%;height:54.55%"></i>
+        <i class="hot" data-s="3" style="left:8.95%;top:63.99%;width:14.30%;height:33.22%"></i>
+        <i class="hot" data-s="4" style="left:8.95%;top:22.03%;width:14.30%;height:12.41%"></i>
+      </div>
+      <ol class="walk">
+        <li data-s="1" data-lines="3-4,6-9"><b>Local training.</b> Each client gets its own data, its own model pair and its own timer.</li>
+        <li data-s="2" data-lines="11-17"><b>Whole or split.</b> One batch passes through both parts, wherever they live.</li>
+        <li data-s="3" data-lines="19-23"><b>Collect and aggregate.</b> FedAvg runs once per half.</li>
+        <li data-s="4" data-lines="25-26,28-29"><b>Share again.</b> Both halves are copied back to all clients for the next round.</li>
+      </ol>
+    </figure>
+    <div class="code" data-src="https://github.com/khrahaman/Federated-Split-Learning/blob/main/Federated_Split_Learning_(FSL)_Simulation.ipynb" data-name="FSL simulation notebook, training loop">
+<pre><code>for epoch in range(epochs):
+    # ...
+    for client_id, (x_client, y_client) in enumerate(client_data):
+        start_time = time.time()
+
+        train_ds = tf.data.Dataset.from_tensor_slices(
+            (x_client, y_client)).shuffle(1000).batch(batch_size)
+        cpu_model = cpu_models[client_id]
+        gpu_model = gpu_models[client_id]
+
+        for step, (x_batch, y_batch) in enumerate(train_ds):
+            with tf.GradientTape() as tape:
+                with tf.device('/CPU:0'):
+                    x_intermediate = cpu_model(x_batch, training=True)
+                with tf.device('/GPU:0'):
+                    logits = gpu_model(x_intermediate, training=True)
+                    loss = loss_fn(y_batch, logits)
+        # ...
+    sample_counts = [len(data[0]) for data in client_data]
+    avg_cpu_weights = average_trainable_weights_weighted(
+        cpu_models, sample_counts)
+    avg_gpu_weights = average_trainable_weights_weighted(
+        gpu_models, sample_counts)
+
+    for cpu_model in cpu_models:
+        set_trainable_weights(cpu_model, avg_cpu_weights)
+
+    for gpu_model in gpu_models:
+        set_trainable_weights(gpu_model, avg_gpu_weights)
+
+    evaluate_global_model(cpu_models[0], gpu_models[0])</code></pre>
+    </div>
+  </div>
+</section>
+
+<section id="split" data-title="The split">
+  <div class="head">
+    <h2>One gradient tape spans both devices</h2>
+    <p>This is the core of the implementation. The two halves are separate Keras models on separate processors, but a single <code>tf.GradientTape</code> records them both. Backpropagation then crosses the cut without any hand-written gradient passing.</p>
+  </div>
+  <div class="pair">
+    <figure class="dia">
+      <div class="plate" style="--w:620px"><img src="offloading_workflow.png" width="620" height="428" alt="Offloading workflow: a batch enters the edge device's lightweight layers, intermediate activations go to the edge server's deeper layers, which produce the prediction and loss. Backpropagation returns through both.">
+        <i class="hot" data-s="1" style="left:15.48%;top:62.15%;width:20.81%;height:16.12%"></i>
+        <i class="hot" data-s="2" style="left:36.13%;top:65.89%;width:18.23%;height:13.55%"></i>
+        <i class="hot" data-s="3" style="left:54.19%;top:62.15%;width:45.16%;height:16.12%"></i>
+        <i class="hot" data-s="4" style="left:24.84%;top:79.44%;width:65.16%;height:19.63%"></i>
+      </div>
+      <ol class="walk">
+        <li data-s="1" data-lines="2-3"><b>Device forward pass.</b> The batch runs through the light early layers.</li>
+        <li data-s="2" data-lines="3,5"><b>Cross the cut.</b> Only the intermediate activations leave the device. The raw images stay.</li>
+        <li data-s="3" data-lines="4-6"><b>Edge server forward pass.</b> The deeper layers produce the prediction and the loss.</li>
+        <li data-s="4" data-lines="9-16"><b>Backward pass.</b> One <code>tape.gradient</code> call covers both halves, and one Adam step updates them together.</li>
+      </ol>
+    </figure>
+    <div class="code" data-src="https://github.com/khrahaman/Federated-Split-Learning/blob/main/Federated_Split_Learning_(FSL)_Simulation.ipynb" data-name="FSL simulation notebook, training step">
+<pre><code>with tf.GradientTape() as tape:
+    with tf.device('/CPU:0'):
+        x_intermediate = cpu_model(x_batch, training=True)
+    with tf.device('/GPU:0'):
+        logits = gpu_model(x_intermediate, training=True)
+        loss = loss_fn(y_batch, logits)
+        # ...
+
+#Applies gradients to both CPU and GPU model portions
+#maintaining joint training across split architecture
+grads = tape.gradient(
+    loss,
+    cpu_model.trainable_variables + gpu_model.trainable_variables)
+optimizers[client_id].apply_gradients(
+    zip(grads,
+        cpu_model.trainable_variables + gpu_model.trainable_variables))</code></pre>
+    </div>
+  </div>
+</section>
+
+<section id="aggregate" data-title="Aggregation">
+  <div class="head">
+    <h2>What travels between the machines</h2>
+    <p>The edge server first merges its own low-CC clients into one model <span class="eq">w<sub>SL</sub></span> with a combined sample count <span class="eq">n<sub>SL</sub></span>, then uploads once for all of them. High-CC clients upload directly. Averaging twice with the same weights gives the same answer as averaging once, so the simulation computes it in a single FedAvg pass per half.</p>
+  </div>
+  <figure class="dia wide">
+    <div class="plate" style="--w:1180px"><img src="fsl_transmission_line.png" width="984" height="237" alt="Transmission lines: the edge server sends the aggregated model and sample count, high capacity clients send their own model and sample count, the global server computes the weighted average and shares the updated model.">
+      <i class="hot" data-s="1" style="left:0.00%;top:5.91%;width:44.72%;height:37.97%"></i><i class="hot" data-s="1" style="left:0.00%;top:56.54%;width:41.06%;height:34.60%"></i>
+      <i class="hot" data-s="2" style="left:53.46%;top:26.16%;width:21.95%;height:54.01%"></i>
+      <i class="hot" data-s="3" style="left:79.88%;top:39.66%;width:19.31%;height:19.41%"></i>
+    </div>
+  </figure>
+  <div class="pair">
+    <ol class="walk">
+      <li data-s="1" data-lines="17"><b>Upload.</b> Every sender reports its weights and how many samples trained them.</li>
+      <li data-s="2" data-lines="2-10"><b>Weighted average.</b> <code>zip(*...)</code> lines up the same layer across clients, so the function works for any Keras architecture.</li>
+      <li data-s="3" data-lines="13-15"><b>Broadcast.</b> The new global weights are assigned in place.</li>
+    </ol>
+    <div class="code" data-src="https://github.com/khrahaman/Federated-Split-Learning/blob/main/Federated_Split_Learning_(FSL)_Simulation.ipynb" data-name="FSL simulation notebook, FedAvg">
+<pre><code>#FedAvg
+def average_trainable_weights_weighted(model_list, sample_counts):
+    new_weights = []
+    total_samples = sum(sample_counts)
+    for weights in zip(*[model.trainable_weights
+                         for model in model_list]):
+        weighted_sum = sum(w.numpy() * (count / total_samples)
+                           for w, count in zip(weights, sample_counts))
+        new_weights.append(weighted_sum)
+    return new_weights
+
+#Assigns new (averaged) weights back to each client's models
+def set_trainable_weights(model, new_weights):
+    for var, new in zip(model.trainable_weights, new_weights):
+        var.assign(new)
+# ...
+sample_counts = [len(data[0]) for data in client_data]</code></pre>
+    </div>
+  </div>
+</section>
+
+<section id="networks" data-title="Neural networks">
+  <div class="head">
+    <h2>Three architectures, four cut points</h2>
+    <p>I scaled LeNet, AlexNet and ResNet to 28×28 and 32×32 inputs and rebuilt each as two models. The edge server's input shape is read from the device model's output, so moving the cut only means moving layers from one block to the other.</p>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Network">
+    <button role="tab" id="t-lenet" aria-controls="net-panel" data-net="lenet">LeNet-5</button>
+    <button role="tab" id="t-alexnet" aria-controls="net-panel" data-net="alexnet">AlexNet, compact</button>
+    <button role="tab" id="t-resnet1" aria-controls="net-panel" data-net="resnet1">ResNet-i</button>
+    <button role="tab" id="t-resnet2" aria-controls="net-panel" data-net="resnet2">ResNet-ii</button>
+  </div>
+  <div class="pair" id="net-panel" role="tabpanel">
+    <div>
+      <div id="net-draw" class="net plate"></div>
+      <p id="net-note" class="net-note"></p>
+      <div class="scroll"><table class="layers" id="net-table"></table></div>
+      <p class="fine">Parameters, multiply-accumulates (MACs) and activation sizes are calculated from the layer definitions, not measured. BatchNorm statistics count as parameters.</p>
+    </div>
+    <div>
+      <div class="code" data-net="lenet" data-src="https://github.com/khrahaman/Federated-Split-Learning/blob/main/LeNet_for_FSL.py" data-name="LeNet_for_FSL.py">
+<pre><code>#Built for CIFAR-10 Dataset
+def build_split_model(input_shape=(32, 32, 3), num_classes=10):
+
+    with tf.device('/cpu:0'):
+        inputs_client = Input(shape=input_shape)
+        # C1: 6 filters, 5x5, tanh
+        x = Conv2D(6, (5, 5), activation='tanh',
+                   padding='valid', name='C1')(inputs_client)
+        # S2: Average pooling 2x2, stride 2
+        client_output = AveragePooling2D(
+            pool_size=(2, 2), name='S2')(x) #Cut Layer
+        client_model = models.Model(inputs_client, outputs= client_output)
+
+    with tf.device('/gpu:0'):
+        inputs_gateway = Input(shape = client_model.output.shape[1:])
+        # C3: 16 filters, 5x5, tanh
+        x = Conv2D(16, (5, 5), activation='tanh',
+                   padding='valid', name='C3')(inputs_gateway)
+        # S4: Average pooling 2x2, stride 2
+        x = AveragePooling2D(pool_size=(2, 2), name='S4')(x)
+        # Flatten
+        x = Flatten(name='Flatten')(x)
+        # F5: Dense 120, tanh
+        x = Dense(120, activation='tanh', name='F5')(x)
+        # F6: Dense 84, tanh
+        x = Dense(84, activation='tanh', name='F6')(x)
+        # Output: Softmax for 10 classes
+        outputs = Dense(num_classes, activation='softmax', name='Output')(x)
+        gateway_model = Model(inputs_gateway, outputs, name='LeNet-5_CIFAR10')
+
+    return client_model, gateway_model</code></pre>
+      </div>
+      <div class="code" data-net="alexnet" data-src="https://github.com/khrahaman/Federated-Split-Learning/blob/main/AlexNet_for_FSL.py" data-name="AlexNet_for_FSL.py">
+<pre><code>#Built for FMNIST Dataset
+def build_split_model(input_shape=(28, 28, 1), num_classes=10):
+
+    with tf.device('/cpu:0'):
+        inputs_client = Input(shape=input_shape)
+        # Conv1: 32 filters (original: 96), 5x5, stride=1
+        x = Conv2D(32, (5, 5), strides=1, activation='relu',
+                   padding='same', name='Conv1')(inputs_client)
+        # Conv2: 64 filters (original: 256), 3x3
+        x = Conv2D(64, (3, 3), activation='relu',
+                   padding='same', name='Conv2')(x)
+        x = MaxPooling2D(pool_size=(2, 2), name='Pool2')(x) #Cut Layer
+        client_output = x
+        client_model = models.Model(inputs=inputs_client, outputs=client_output)
+
+    with tf.device('/gpu:0'):
+        # Conv3-5: 64 filters (original: 384/256)
+        input_gateway = Input(shape=client_model.output_shape[1:])
+        x = Conv2D(64, (3, 3), activation='relu',
+                   padding='same', name='Conv3')(input_gateway)
+        x = Conv2D(64, (3, 3), activation='relu',
+                   padding='same', name='Conv4')(x)
+        x = Conv2D(64, (3, 3), activation='relu',
+                   padding='same', name='Conv5')(x)
+        x = MaxPooling2D(pool_size=(2, 2), name='Pool3')(x)
+        # Flatten
+        x = Flatten(name='Flatten')(x)
+        # Dense layers: 512 units (original: 4096)
+        x = Dense(512, activation='relu', name='FC1')(x)
+        x = Dropout(0.5)(x)
+        x = Dense(512, activation='relu', name='FC2')(x)
+        x = Dropout(0.5)(x)
+        outputs = Dense(num_classes, activation='softmax', name='Output')(x)
+        # ...
+    return client_model, gateway_model</code></pre>
+      </div>
+      <div class="code" data-net="resnet1" data-src="https://github.com/khrahaman/Federated-Split-Learning/blob/main/ResNet_for_FSL.py" data-name="ResNet_for_FSL.py">
+<pre><code>#ResNet-i (cut layer: Before the First Residual Block)
+def build_split_model(input_shape=(28, 28, 1), num_classes=10):
+    with tf.device('/cpu:0'):
+        inputs_client = layers.Input(shape=input_shape)
+        x = layers.Rescaling(1./255)(inputs_client)
+        # Initial conv (smaller kernel, no stride)
+        x = layers.Conv2D(32, (3, 3), strides=1,
+                          padding='same', use_bias=False)(x)
+        x = layers.BatchNormalization()(x)
+        client_output = layers.ReLU()(x) #Cut Layer
+        client_model = models.Model(inputs=inputs_client, outputs=client_output)
+
+    with tf.device('/gpu:0'):
+        # Residual blocks (3 stages)
+        def residual_block(x, filters, downsample=False):
+            shortcut = x
+            stride = 2 if downsample else 1
+            x = layers.Conv2D(filters, (3, 3), strides=stride,
+                              padding='same', use_bias=False)(x)
+            x = layers.BatchNormalization()(x)
+            x = layers.ReLU()(x)
+            x = layers.Conv2D(filters, (3, 3),
+                              padding='same', use_bias=False)(x)
+            x = layers.BatchNormalization()(x)
+            if downsample:
+                shortcut = layers.Conv2D(filters, (1, 1), strides=2,
+                                         use_bias=False)(shortcut)
+                shortcut = layers.BatchNormalization()(shortcut)
+            x = layers.Add()([x, shortcut])
+            x = layers.ReLU()(x)
+            return x
+
+        input_gateway = layers.Input(shape=client_model.output.shape[1:])
+        # ...
+        x = residual_block(input_gateway, 32)  # Stage 1
+        x = residual_block(x, 32)
+        x = residual_block(x, 64, downsample=True)  # Stage 2
+        x = residual_block(x, 64)
+        x = residual_block(x, 128, downsample=True)  # Stage 3
+        x = residual_block(x, 128)
+        # Final layers
+        x = layers.GlobalAveragePooling2D()(x)
+        outputs = layers.Dense(num_classes, activation='softmax')(x)
+        gateway_model = models.Model(inputs=input_gateway, outputs=outputs)</code></pre>
+      </div>
+      <div class="code" data-net="resnet2" data-src="https://github.com/khrahaman/Federated-Split-Learning/blob/main/ResNet-ii_for_FSL" data-name="ResNet-ii_for_FSL">
+<pre><code>#ResNet-ii (cut layer: After the First Residual Block)
+def build_split_model(input_shape=(28, 28, 1), num_classes=10):
+    with tf.device('/cpu:0'):
+        inputs_client = layers.Input(shape=input_shape)
+        x = layers.Rescaling(1./255)(inputs_client)
+        # Initial conv (smaller kernel, no stride)
+        x = layers.Conv2D(32, (3, 3), strides=1,
+                          padding='same', use_bias=False)(x)
+        x = layers.BatchNormalization()(x)
+        x = layers.ReLU()(x)
+
+        #First residual block (stage 1)
+        shortcut = x
+        x = layers.Conv2D(32, (3, 3), padding='same', use_bias=False)(x)
+        x = layers.BatchNormalization()(x)
+        x = layers.ReLU()(x)
+        x = layers.Conv2D(32, (3, 3), padding='same', use_bias=False)(x)
+        x = layers.BatchNormalization()(x)
+        x = layers.Add()([x, shortcut])
+        client_output = layers.ReLU()(x)
+        client_model = models.Model(inputs=inputs_client, outputs=client_output)
+
+    with tf.device('/gpu:0'):
+        # ... residual_block() as in ResNet-i
+        input_gateway = layers.Input(shape=client_model.output.shape[1:])
+        # ...
+        x = residual_block(input_gateway, 64, downsample=True)  # Stage 2
+        x = residual_block(x, 64)
+        x = residual_block(x, 128, downsample=True)  # Stage 3
+        x = residual_block(x, 128)
+        # Final layers
+        x = layers.GlobalAveragePooling2D()(x)
+        outputs = layers.Dense(num_classes, activation='softmax')(x)
+        gateway_model = models.Model(inputs=input_gateway, outputs=outputs)</code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="environment" data-title="Training environment">
+  <div class="head">
+    <h2>Three processors stand in for three kinds of machine</h2>
+    <p>I had cloud notebooks, not a fleet of phones. So I used the gap between the processors I could get as the gap between devices: the slowest plays the weak client and the fastest plays the edge server.</p>
+  </div>
+  <div class="pair">
+    <div>
+      <table class="roles">
+        <caption>Who plays what</caption>
+        <thead><tr><th scope="col">Role</th><th scope="col">Hardware</th><th scope="col">In code</th></tr></thead>
+        <tbody>
+          <tr class="c"><th scope="row">Low-CC client</th><td>Intel Xeon CPU, 4 cores</td><td><code>/cpu:0</code></td></tr>
+          <tr class="h"><th scope="row">High-CC client</th><td>NVIDIA Tesla T4</td><td><code>/gpu:0</code></td></tr>
+          <tr class="g"><th scope="row">Edge server</th><td>NVIDIA Tesla P100</td><td><code>/gpu:0</code></td></tr>
+        </tbody>
+      </table>
+      <dl class="facts">
+        <dt>Software</dt><dd>Python 3 and TensorFlow 2 with Keras, in Colab and Kaggle notebooks. No FL framework.</dd>
+        <dt>Clients</dt><dd>5 for timing, 10,000 samples each. 10 for convergence.</dd>
+        <dt>Training</dt><dd>50 global epochs, batch size 64, one Adam optimizer per client, learning rate 0.001 decaying by 0.9 every 1,000 steps.</dd>
+        <dt>Data</dt><dd>CIFAR-10 for LeNet, Fashion-MNIST for AlexNet, MNIST for ResNet, split evenly across clients.</dd>
+        <dt>Measured</dt><dd>Wall-clock time per client per epoch, and CPU use, where 100% is one full core.</dd>
+      </dl>
+      <p>Clients run one after another in a single process, and tensors cross the cut in memory. So the timings cover computation and moving tensors between CPU and GPU, not a real network link.</p>
+    </div>
+    <div class="code" data-src="https://github.com/khrahaman/Federated-Split-Learning/blob/main/data_augmentation" data-name="FSL repo, setup and data_augmentation">
+<pre><code>lr_schedule = tf.keras.optimizers.schedules.ExponentialDecay(
+    initial_learning_rate=0.001,
+    decay_steps=1000,
+    decay_rate=0.9
+)
+optimizers = [tf.keras.optimizers.Adam(learning_rate=lr_schedule)
+              for _ in range(num_clients)]
+
+# ... more data, so 10 clients still get enough each
+datagen = ImageDataGenerator(
+    rotation_range=10,
+    width_shift_range=0.1,
+    height_shift_range=0.1,
+    shear_range=5,
+)
+
+# Calculate the number of augmented samples needed
+num_augmented_samples = int(0.5 * len(x_train))
+# ...
+# Split Data among clients
+num_clients = 10
+data_per_client = len(x_train) // num_clients
+client_data = [(x_train[i * data_per_client:(i + 1) * data_per_client],
+                y_train[i * data_per_client:(i + 1) * data_per_client])
+               for i in range(num_clients)]</code></pre>
+    </div>
+  </div>
+</section>
+
+<section id="results" data-title="Results">
+  <div class="head">
+    <h2>Deeper networks save the most</h2>
+    <p>Measured on the low-end client with 10,000 samples. AlexNet and both ResNets finish local training in well under half the time. LeNet gains least, which fits its shape: about 54% of its arithmetic happens before the cut.</p>
+  </div>
+  <div class="key"><span class="k-fl">Normal FL</span><span class="k-fsl">FSL</span></div>
+  <div class="charts">
+    <figure><figcaption>Local training time, seconds</figcaption><div class="bars" data-chart="time"></div></figure>
+    <figure><figcaption>CPU load on the client, 100% = one core</figcaption><div class="bars" data-chart="cpu"></div></figure>
+  </div>
+  <div class="pair acc">
+    <figure class="dia">
+      <div class="plate" style="--w:640px"><img src="results/Convergence_of_all_models.png" width="543" height="381" alt="Accuracy over 50 epochs with FSL. Both ResNets reach about 0.99 within the first few epochs, AlexNet settles near 0.93 and LeNet near 0.56."></div>
+      <figcaption>All four split networks converge under FSL.</figcaption>
+    </figure>
+    <div>
+      <h3>Accuracy holds for the deeper networks</h3>
+      <p>With half the clients splitting the model, AlexNet and both ResNets stay within 0.2 points of normal FL. LeNet on CIFAR-10 is the exception and loses about 4 points.</p>
+      <table>
+        <caption>Global test accuracy, 10 clients, 50 epochs</caption>
+        <thead><tr><th scope="col">Network</th><th scope="col">Normal FL</th><th scope="col">FSL-30%</th><th scope="col">FSL-50%</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">LeNet, CIFAR-10</th><td>60.25%</td><td>55.44%</td><td>56.30%</td></tr>
+          <tr><th scope="row">AlexNet, Fashion-MNIST</th><td>93.07%</td><td>92.30%</td><td>92.92%</td></tr>
+          <tr><th scope="row">ResNet-i, MNIST</th><td>99.49%</td><td>99.08%</td><td>99.44%</td></tr>
+          <tr><th scope="row">ResNet-ii, MNIST</th><td>99.49%</td><td>99.48%</td><td>99.58%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="noniid" data-title="Uneven data">
+  <div class="head">
+    <h2>Devices differ in data as well as speed</h2>
+    <p>FedAvg assumes clients hold similar data. I built a 20-client network where that is false: four generalists have a little of every class, and sixteen specialists have only two classes each. I then moved four aggregation methods onto the split model.</p>
+  </div>
+  <div class="pair">
+    <div>
+      <figure class="dia">
+        <div id="matrix" class="matrix"></div>
+        <figcaption>Fashion-MNIST samples per client and class. <span class="sw s1"></span> 50 samples <span class="sw s2"></span> 500 samples</figcaption>
+      </figure>
+      <ul class="algos">
+        <li><b>FedAvg</b> is the reference: a weighted mean of client updates.</li>
+        <li><b>FedProx</b> adds a penalty for drifting away from the global weights.</li>
+        <li><b>FedDyn</b> also remembers each client's past drift and corrects for it.</li>
+        <li><b>FedAdam</b> leaves clients alone and runs Adam on the server.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="code" data-src="https://github.com/khrahaman/Opt_algorithms_in_FSL/blob/main/Copy_of_fsl_optimization_algos.ipynb" data-name="Opt_algorithms_in_FSL, FedProx cell">
+<pre><code>def fedprox_loss(logits, y_true, model_vars, global_vars, mu):
+    y_true = tf.cast(y_true, tf.int32)
+    base_loss = tf.reduce_mean(
+        tf.nn.sparse_softmax_cross_entropy_with_logits(
+            labels=y_true, logits=logits)
+    )
+    proximal_term = 0.0
+    for local_w, global_w in zip(model_vars, global_vars):
+        proximal_term += tf.nn.l2_loss(local_w - global_w)
+    return base_loss + (mu * proximal_term)
+
+# ... inside the local training loop
+with tf.GradientTape() as tape:
+    x_inter = cpu_model(x_batch, training=True)
+    logits = gpu_model(x_inter, training=True)
+
+    local_vars = (cpu_model.trainable_variables
+                  + gpu_model.trainable_variables)
+    global_vars = global_cpu_weights + global_gpu_weights
+    # ...
+    loss = fedprox_loss(logits, y_batch, local_vars, global_vars, MU)</code></pre>
+      </div>
+      <p>The penalty sums over both halves, so the split needs no change to the method itself.</p>
+    </div>
+  </div>
+</section>
+
+<section id="attack" data-title="Gradient inversion">
+  <div class="head">
+    <h2>Keeping data on the device is not enough</h2>
+    <p>An eavesdropper who sees a gradient can search for the images that would have produced it. I adapted the InverseFed attack to TensorFlow and ran it against LeNet. This is a strong attacker: it knows the model weights and the labels, and it captures the first training step.</p>
+  </div>
+  <div class="pair">
+    <figure class="dia">
+      <div class="plate" style="--w:682px"><img src="threat_model_dlg.png" width="682" height="372" alt="Threat model: attackers can listen between clients and edge server, or between edge server and global server, then run a gradient inversion attack to get reconstructed data.">
+        <i class="hot" data-s="1" style="left:17.89%;top:0.00%;width:21.99%;height:51.08%"></i>
+        <i class="hot" data-s="2" style="left:59.24%;top:0.00%;width:21.99%;height:51.08%"></i>
+        <i class="hot" data-s="3" style="left:40.47%;top:58.06%;width:19.06%;height:18.28%"></i>
+        <i class="hot" data-s="4" style="left:40.47%;top:87.63%;width:19.06%;height:12.37%"></i>
+      </div>
+      <ol class="walk">
+        <li data-s="1" data-lines="1-3"><b>Tap one client.</b> Copy the gradient of a batch of 8 images.</li>
+        <li data-s="2" data-lines="6-10"><b>Or tap the aggregate.</b> Take the averaged gradient of two clients, 16 images in total.</li>
+        <li data-s="3" data-lines="14,16,18,20,22-23,25-27"><b>Match gradients.</b> Start from noise and compare its gradient with the stolen one by cosine distance.</li>
+        <li data-s="4" data-lines="29-31,33,35,37,39"><b>Update the image, not the model.</b> A smoothness term cleans it up, and pixels are clipped to the valid range.</li>
+      </ol>
+    </figure>
+    <div class="code" data-src="https://github.com/khrahaman/Gradient-Inversion-Attack/blob/main/Gradient_Inversion_Attack_InverseFed.ipynb" data-name="Gradient_Inversion_Attack_InverseFed.ipynb">
+<pre><code>if epoch == 0 and client_id == 0 and step == 0:
+    # Deep copy the gradients list
+    target_client_gradient = [tf.identity(g) for g in grads]
+
+# ... or the FedAvg result of both clients
+aggregated_gradient = []
+for g0, g1 in zip(target_client_gradient, target_client1_gradient):
+    # Calculate weighted average for each tensor in the gradient list
+    agg_tensor = (g0 * n0 + g1 * n1) / total_samples
+    aggregated_gradient.append(agg_tensor)
+
+# ... the attack loop
+for iteration in range(max_iterations):
+    with tf.GradientTape() as tape_outer:
+        # ...
+        with tf.GradientTape() as tape_inner:
+            # ...
+            logits = self.target_model(x, training=False)
+            # ...
+            client_loss = self.client_loss_fn(dummy_labels, logits)
+        # ...
+        generated_gradients = tape_inner.gradient(
+            client_loss, self.target_model.trainable_variables)
+        # ...
+        rec_loss = reconstruction_costs_tf(
+            generated_gradients, input_gradient,
+            cost_fn=self.config['cost_fn'])
+        # ...
+        if self.config['total_variation'] &gt; 0:
+            tv_loss = total_variation_loss(x)
+            rec_loss += self.config['total_variation'] * tv_loss
+    # ...
+    image_grad = tape_outer.gradient(rec_loss, x)
+    # ...
+    optimizer.apply_gradients(zip([image_grad], [x]))
+    # ...
+    if self.config['boxed']:
+        # ...
+        x.assign(tf.clip_by_value(x, 0.0, 1.0))</code></pre>
+    </div>
+  </div>
+  <figure class="dia recon">
+    <div class="plate" style="--w:1111px"><img src="nodp.png" width="1111" height="367" loading="lazy" alt="Eight original MNIST digits above their reconstructions. Most of the reconstructed digits are clearly readable."></div>
+    <figcaption>One client's batch, recovered from its gradient alone. Top row: private images. Bottom row: what the attacker sees.</figcaption>
+  </figure>
+</section>
+
+<section id="splitdp" data-title="Split-DP">
+  <div class="head">
+    <h2>Clipping and noise make the attack fail</h2>
+    <p>Split-DP is the differential privacy mechanism I designed for FSL. The idea is to limit how much any one update can say, then blur it, before it leaves the client. The clipping threshold adapts: it follows the median size of that client's last 20 updates.</p>
+  </div>
+  <div class="recon-grid">
+    <h3>Without protection</h3><h3>With Split-DP</h3>
+    <figure><div class="plate"><img src="nodpclient0agg.png" width="1107" height="314" loading="lazy" alt="Client 0, no protection: reconstructed digits are mostly readable."></div><figcaption>Client 0, from the aggregated update</figcaption></figure>
+    <figure><div class="plate"><img src="client0aggDP.png" width="1110" height="295" loading="lazy" alt="Client 0 with Split-DP: reconstructions are unreadable noise."></div><figcaption>Client 0, same attack</figcaption></figure>
+    <figure><div class="plate"><img src="nodpclient1agg.png" width="1107" height="307" loading="lazy" alt="Client 1, no protection: reconstructed digits are mostly readable."></div><figcaption>Client 1, from the aggregated update</figcaption></figure>
+    <figure><div class="plate"><img src="client1aggDP.png" width="1107" height="299" loading="lazy" alt="Client 1 with Split-DP: reconstructions are unreadable noise."></div><figcaption>Client 1, same attack</figcaption></figure>
+  </div>
+  <div class="pair">
+    <div>
+      <ol class="walk">
+        <li data-s="1" data-lines="10-11"><b>Measure the update.</b> Subtract the weights the client started from.</li>
+        <li data-s="2" data-lines="1-7,14-15"><b>Pick a threshold.</b> Use the median of the recent update sizes.</li>
+        <li data-s="3" data-lines="16"><b>Clip.</b> Scale the update down if it is larger than the threshold.</li>
+        <li data-s="4" data-lines="17-19"><b>Add noise.</b> Gaussian noise, scaled to the threshold, goes on every weight.</li>
+      </ol>
+      <figure class="dia">
+        <div class="plate" style="--w:640px"><img src="results/alexnet_convergence_naive_vs_DP.png" width="1756" height="1212" loading="lazy" alt="AlexNet accuracy over 50 epochs for base FL and FL with Split-DP. The two curves overlap and both end at about 0.90."></div>
+        <figcaption>The cost in accuracy is small: AlexNet with and without Split-DP follows the same curve to about 0.90.</figcaption>
+      </figure>
+    </div>
+    <div class="code" data-src="https://github.com/khrahaman/Gradient-Inversion-Attack/blob/main/Gradient_Inversion_Attack_InverseFed.ipynb" data-name="Gradient_Inversion_Attack_InverseFed.ipynb, last cell">
+<pre><code>class AdaptiveClipper:
+    def __init__(self): self.history = []
+    def get_threshold(self, norm):
+        self.history.append(norm)
+        if(len(self.history)&gt;20): self.history.pop(0)
+        return (np.median(self.history)
+                if len(self.history) &gt; 1 else max(norm, 0.1))
+
+# ... after local training
+w_end = models[cid].get_weights()
+delta = [tf.identity(n-o) for n,o in zip(w_end, w_start)]
+
+if DP_CONFIG['enabled']:
+    norm = tf.linalg.global_norm(delta)
+    C = client_clippers[cid].get_threshold(norm.numpy())
+    delta, _ = tf.clip_by_global_norm(delta, C)
+    delta = [d + tf.random.normal(
+                 d.shape, stddev=DP_CONFIG['noise_multiplier']*C)
+             for d in delta]
+    models[cid].set_weights([s+d for s,d in zip(w_start, delta)])
+
+epoch_updates.append(delta)</code></pre>
+    </div>
+  </div>
+</section>
+
+<section id="next" data-title="Limits and next steps">
+  <div class="head">
+    <h2>What I would build next</h2>
+  </div>
+  <div class="next-grid">
+    <ul class="todo">
+      <li><b>A real network.</b> Run client, edge server and global server as separate processes over gRPC, to measure what sending activations actually costs.</li>
+      <li><b>A cut per client.</b> Choose the cut layer from each device's measured capacity instead of fixing it per model.</li>
+      <li><b>Live capacity estimates.</b> Update the threshold during training, so a device that slows down can start offloading.</li>
+    </ul>
+    <div>
+      <h3>Code and papers</h3>
+      <ul class="repos">
+        <li><a href="https://github.com/khrahaman/Federated-Split-Learning">Federated-Split-Learning</a> The FSL framework and split models</li>
+        <li><a href="https://github.com/khrahaman/Federated_Learning">Federated_Learning</a> The FedAvg baseline</li>
+        <li><a href="https://github.com/khrahaman/Gradient-Inversion-Attack">Gradient-Inversion-Attack</a> The attack experiments</li>
+        <li><a href="https://github.com/khrahaman/Opt_algorithms_in_FSL">Opt_algorithms_in_FSL</a> FedProx, FedDyn and FedAdam on split models</li>
+        <li><a href="https://ieeexplore.ieee.org/document/11498179">IEEE paper</a> Federated Split Learning: Distributed Local Training for Low Computational Unit Clients</li>
+        <li><a href="https://scholars.wlu.ca/etd/2897">Thesis record</a> Wilfrid Laurier University, 2026</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<dialog id="zoom"><form method="dialog"><button aria-label="Close">Close</button></form><img alt=""></dialog>
+<script src="script.js"></script>
+</body>
+</html>
