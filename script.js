@@ -90,7 +90,7 @@ dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
 const NETS = {
   lenet: {
     input: [32, 3], cut: '14×14×6',
-    note: 'CIFAR-10, 62,006 parameters. The cut comes after the second layer. The device holds under 1% of the weights but does 54% of the arithmetic, because the first convolution sees the largest feature map.',
+    note: 'CIFAR-10, 62,006 parameters. The cut follows the second layer. The device holds under 1% of the weights but performs 54% of the arithmetic, because the first convolution produces the largest feature map.',
     layers: [
       ['C1', '5×5 conv, 6 filters, tanh', 'c', 28, 6, 456, 352800],
       ['S2', '2×2 average pool', 'c', 14, 6, 0, 0],
@@ -102,7 +102,7 @@ const NETS = {
   },
   alexnet: {
     input: [28, 1], cut: '14×14×64',
-    note: 'Fashion-MNIST, 2.0 million parameters. The cut comes after the third layer. The two wide dense layers hold most of the weights, and they never touch the device.',
+    note: 'Fashion-MNIST, 2.0 million parameters. The cut follows the third layer. The two wide dense layers contain most of the weights and remain on the edge server.',
     layers: [
       ['Conv1', '5×5 conv, 32 filters, ReLU', 'c', 28, 32, 832, 627200],
       ['Conv2', '3×3 conv, 64 filters, ReLU', 'c', 28, 64, 18496, 14450688],
@@ -117,7 +117,7 @@ const NETS = {
   },
   resnet1: {
     input: [28, 1], cut: '28×28×32',
-    note: 'MNIST, about 0.70 million parameters. The cut comes before the first residual block, so the device runs a single convolution: 0.3% of the arithmetic.',
+    note: 'MNIST, about 0.70 million parameters. The cut precedes the first residual block, so the device runs a single convolution, which accounts for 0.3% of the arithmetic.',
     layers: [
       ['Stem', '3×3 conv, 32 filters, BN, ReLU', 'c', 28, 32, 416, 225792],
       ['Res 1a', 'Residual block, 32', 'g', 28, 32, 18688, 14450688],
@@ -130,7 +130,7 @@ const NETS = {
   },
   resnet2: {
     input: [28, 1], cut: '28×28×32',
-    note: 'MNIST, about 0.68 million parameters. The cut comes after the first residual block, which moves the device up to 22% of the arithmetic. This version has one 32-filter block instead of two.',
+    note: 'MNIST, about 0.68 million parameters. The cut follows the first residual block, which raises the share computed on the device to 22% of the arithmetic. This version has one 32-filter block instead of two.',
     layers: [
       ['Stem', '3×3 conv, 32 filters, BN, ReLU', 'c', 28, 32, 416, 225792],
       ['Res 1', 'Residual block, 32', 'c', 28, 32, 18688, 14450688],
@@ -208,7 +208,7 @@ makeTabs($('#noniid-results'), 'share', share => {
   $$('#share-table [data-share]').forEach(c => c.classList.toggle('on', c.dataset.share === share));
 }, '20');
 
-/* ---------- Results: [network, normal FL, FSL, % saved] ---------- */
+/* ---------- Results: [name, conventional FL, FSL, % saved] ---------- */
 const CHARTS = {
   time: { max: 159.41, unit: '', rows: [['LeNet', 14.92, 11.63, 22.1], ['AlexNet', 57.34, 21.09, 63.2], ['ResNet-i', 159.41, 56.76, 64.4], ['ResNet-ii', 159.41, 55.88, 64.9]] },
   cpu: { max: 280, unit: '%', rows: [['LeNet', 171, 119, 30.4], ['AlexNet', 280, 138, 50.7], ['ResNet-i', 250, 105, 58.0], ['ResNet-ii', 250, 120, 52.0]] },
@@ -217,7 +217,7 @@ const CHARTS = {
 for (const el of $$('.bars')) {
   const { max, unit, rows } = CHARTS[el.dataset.chart];
   el.innerHTML = rows.map(([n, a, b, s]) => `<div class="bar-row"><b>${n}</b><div class="track">
-    <div title="${n}, normal FL"><i style="--v:${a / max}"></i>${a}${unit}</div>
+    <div title="${n}, conventional FL"><i style="--v:${a / max}"></i>${a}${unit}</div>
     <div class="fsl" title="${n}, FSL"><i style="--v:${b / max}"></i>${b}${unit}</div></div>
     <span class="saved">${s.toFixed(1)}% less</span></div>`).join('');
 }

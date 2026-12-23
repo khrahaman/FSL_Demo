@@ -138,7 +138,7 @@ figcaption { color: var(--muted); margin-top: .7rem; font-size: 1rem; }
 
 /* ---------- Tables ---------- */
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-caption { text-align: left; color: var(--muted); font-size: 1rem; padding-bottom: .4rem; }
+caption { font-variant-numeric: normal; text-align: left; color: var(--muted); font-size: 1rem; padding-bottom: .4rem; }
 th, td { padding: .5rem .75rem; border-bottom: 1px solid var(--rule); text-align: right; }
 th:first-child { text-align: left; padding-left: 0; }
 thead th { color: var(--muted); font-weight: 500; font-size: .95rem; }
@@ -200,7 +200,14 @@ tbody th { font-weight: 500; }
 .matrix i { height: 1.2rem; background: #EEF1F6; border-radius: 3px; }
 .matrix i.s1, .sw.s1 { background: #8CC9BD; } .matrix i.s2, .sw.s2 { background: var(--device); }
 .sw { display: inline-block; width: .9rem; height: .9rem; border-radius: 3px; vertical-align: -1px; margin-left: .75rem; }
-.algos { padding-left: 1.1rem; display: grid; gap: .3rem; }
+.algo-table { margin-top: 2.5rem; font-variant-numeric: normal; }
+.algo-table th, .algo-table td { text-align: left; vertical-align: middle; padding: .8rem 1rem; }
+.algo-table th:first-child { padding-left: 0; }
+.algo-table tbody th { font-weight: 700; }
+.algo-table th span { display: block; font-weight: 400; font-size: .95rem; color: var(--muted); }
+.algo-table td p { margin-bottom: .35rem; }
+.algo-table math { font-size: 1.12em; math-style: normal; }
+.algo-key { margin-top: .9rem; max-width: 110ch; }
 
 /* The four plots share one grid cell: they load together and the height never jumps */
 #share-panel { display: grid; }
@@ -218,11 +225,9 @@ tbody th { font-weight: 500; }
 .recon-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem clamp(1.25rem, 2.2vw, 2.5rem); margin-bottom: 2.5rem; }
 .recon-grid figcaption { margin-top: .4rem; }
 
-/* ---------- Closing ---------- */
-.next-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 5rem); }
-.todo, .repos { list-style: none; padding: 0; display: grid; gap: 1.1rem; align-content: start; }
-.todo { font-size: 1.2rem; } .todo b { display: block; }
-.repos { margin-top: 1rem; gap: .7rem; } .repos a { font-weight: 700; display: block; }
+/* ---------- Links ---------- */
+.repos { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.1rem clamp(1.5rem, 4vw, 5rem); }
+.repos a { font-weight: 700; display: block; }
 
 #zoom { border: 0; border-radius: 10px; padding: 1rem; width: min(96vw, 100rem); max-height: 94vh; background: #fff; }
 #zoom::backdrop { background: #18203acc; }
@@ -231,7 +236,7 @@ tbody th { font-weight: 500; }
 #zoom button { font: inherit; padding: .25rem .9rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); cursor: pointer; }
 
 @media (max-width: 62rem) {
-  .head, .pair, .hero, .split-note, .charts, .next-grid { grid-template-columns: minmax(0, 1fr); }
+  .head, .pair, .hero, .split-note, .charts, .repos { grid-template-columns: minmax(0, 1fr); }
   .problems { grid-template-columns: minmax(0, 1fr); }
   .hero { min-height: 0; }
   .bar { grid-template-columns: 1fr auto; }
@@ -246,6 +251,10 @@ tbody th { font-weight: 500; }
   .recon-grid { grid-template-columns: minmax(0, 1fr); }
   .recon-grid h3 { display: none; }
   .matrix { grid-template-columns: 4.6rem repeat(10, 1fr); padding: .5rem; }
+  .algo-table :is(tbody, tr, th, td) { display: block; border: 0; padding: .3rem 0; }
+  .algo-table thead { display: none; }
+  .algo-table tr { border-top: 1px solid var(--rule); padding: .8rem 0; }
+  .algo-table td::before { content: attr(data-label); display: block; font-size: .9rem; color: var(--muted); }
   .facts { grid-template-columns: 1fr; gap: .1rem; } .facts dd { margin-bottom: .7rem; }
   th, td { padding-inline: .4rem; }
 }
