@@ -1,0 +1,17 @@
+System_model.png = system model of the Federated Split Learning (FSL) Framework
+core_fsl_workflow.png = The core workflow of the FSL framework
+fsl_transmission_line.png = workflow of the FSL framework, showing what are being transmitted throughout the transmission lines between the network components
+offloading_workflow.png = how we split the Neural Network in SL manner to offload task between edge device (client) and edge server and the workflow
+threat_model.png = how can hackers/attackers/eavesdroppers can acquired transmitted data from the transmission lines and run gradient inversion attack
+nodp.png = accurate reconstruction of client's private data when no privacy mechanism is being used in the FL/FSL framework
+nodpclient0agg.png = reconstruction of client 0's data from aggregated model update value in the FSL framework
+nodpclient1agg.png = reconstruction of client 1's data from aggregated model update value in the FSL framework 
+client0aggDP.png = reconstruction of client 0's data from aggregated model update value in the FSL framework when differential privacy (dp) is being implemented 
+client1aggDP.png = reconstruction of client 1's data from aggregated model update value in the FSL framework
+
+lenet_code.txt = how we split a Neural Network (lenet) and use cpu/gpu split to mimic a multi-device distributed learning training. cpu= low computational capacity edge device and gpu = high computational capacity edge server
+training_code.txt = training + evaluation code for running the fsl framework
+
+results/benefit_of_FSL_over_naive_fl.png = comparative empirical proof of fsl framework over conventional FL. shows the hardware reduction and training time reduction in fsl 
+results/convergence_of_all_models.png = all neural networks used works properly with fsl framework, steadily reaching optimal convergence, with utilized hardware-usage
+alexnet_convergence_naive_vs_DP.png = convergence of alexnet Neural network before and after using differential privacy. shows that the implementation of dp does not significantly affects the stead convergence gain. 
