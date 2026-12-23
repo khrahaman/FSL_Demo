@@ -597,7 +597,6 @@ client_data = [(x_train[i * data_per_client:(i + 1) * data_per_client],
     </figure>
     <div>
       <h3>Accuracy holds for the deeper networks</h3>
-      <p>With half the clients splitting the model, AlexNet and both ResNets stay within 0.2 points of normal FL. LeNet on CIFAR-10 is the exception and loses about 4 points.</p>
       <table>
         <caption>Global test accuracy, 10 clients, 50 epochs</caption>
         <thead><tr><th scope="col">Network</th><th scope="col">Normal FL</th><th scope="col">FSL-30%</th><th scope="col">FSL-50%</th></tr></thead>
